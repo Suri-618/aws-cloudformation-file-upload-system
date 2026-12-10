@@ -149,3 +149,15 @@ GitHub: [Suri-618](https://github.com/Suri-618)
 ---
 
 *Built as a hands-on AWS CloudFormation project to explore cloud infrastructure automation and serverless event-driven integrations.*
+## Documentation
+
+Detailed project documentation:
+
+- [System Architecture](docs/architecture.md)
+- [AWS Deployment Guide](docs/deployment-guide.md)
+- [CloudFormation Change Set Guide](docs/change-set-guide.md)
+
+## Screenshots
+
+AWS console screenshots will be added here after the deployment evidence is captured.
+
