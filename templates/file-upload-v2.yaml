@@ -75,7 +75,9 @@ Resources:
     Properties:
       VpcId: !Ref ProjectVPC
       CidrBlock: !Ref SubnetCIDR
-      AvailabilityZone: us-east-1a
+      AvailabilityZone: !Select
+        - 0
+        - !GetAZs ''
       MapPublicIpOnLaunch: true
       Tags:
         - Key: Name
@@ -192,6 +194,17 @@ Resources:
               - Effect: Allow
                 Action: sns:Publish
                 Resource: !Ref NotificationTopic
+
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt NotificationFailureQueue.Arn
+  NotificationFailureQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
   NotificationFormatter:
     Type: AWS::Lambda::Function
     DependsOn: NotificationTopicPolicy
@@ -248,6 +261,16 @@ Resources:
                               Subject='File Upload Successful', Message=message)
                   sent += 1
               return {'notificationsPublished': sent}
+  NotificationFormatterAsyncConfig:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref NotificationFormatter
+      Qualifier: '$LATEST'
+      MaximumRetryAttempts: 2
+      MaximumEventAgeInSeconds: 3600
+      DestinationConfig:
+        OnFailure:
+          Destination: !GetAtt NotificationFailureQueue.Arn
   # Use the bucket name parameter rather than a resource reference to avoid a cycle.
   AllowS3InvokeFormatter:
     Type: AWS::Lambda::Permission
