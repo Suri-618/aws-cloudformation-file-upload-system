@@ -1,79 +1,95 @@
 # AWS CloudFormation – Cloud File Upload & Notification System
 
-An Infrastructure-as-Code project that provisions an AWS-based file upload application using **AWS CloudFormation**. Users can upload files through a Flask web application hosted on Amazon EC2, with files stored securely in Amazon S3 and upload notifications delivered through Amazon SNS.
+An Infrastructure-as-Code project that provisions a cloud-based file upload application on AWS using **AWS CloudFormation**. Users upload files through a Flask web application hosted on Amazon EC2. Files are stored in a private Amazon S3 bucket, and upload notifications are delivered by Amazon SNS.
 
-## Project Overview
-
-This project demonstrates how to automate AWS infrastructure provisioning, manage infrastructure updates through CloudFormation templates, and integrate AWS services into a cloud-based application.
-
-The infrastructure is defined in two CloudFormation templates:
-
-- **v1:** Direct S3 event notifications to an SNS topic.
-- **v2:** Uses AWS Lambda to format S3 object-created events before publishing notifications to SNS.
+The project explores CloudFormation stack creation and updates, event-driven serverless integration, IAM permissions, and reliable notification handling.
 
 ## Architecture
 
+The project contains two infrastructure versions:
+
+- **v1 – Direct notification:** Amazon S3 object-created events are sent directly to Amazon SNS.
+- **v2 – Formatted notification:** S3 events invoke an AWS Lambda function, which formats the notification and publishes it to SNS. Lambda asynchronous invocation is configured with retry attempts and an SQS failure destination for events that cannot be processed successfully.
+
+### v1 workflow
+
 ```text
-                 User
-                   |
-                   v
-            Flask Web Application
-                (Amazon EC2)
-                   |
-                   v
-             Amazon S3 Bucket
-              (Private Storage)
-                   |
-             Object Created Event
-                   |
-                   v
-            AWS Lambda Function
-           (v2 Notification Formatter)
-                   |
-                   v
-              Amazon SNS
-                   |
-                   v
-             Email Notification
+User
+ |
+ v
+Flask Web Application (Amazon EC2)
+ |
+ v
+Private Amazon S3 Bucket
+ |
+ v
+Amazon SNS
+ |
+ v
+Email Notification
 ```
 
-In v1, S3 sends object-created notifications directly to SNS. In v2, Lambda processes the event and publishes a formatted notification to SNS.
+### v2 workflow
 
-## AWS Services Used
+```text
+User
+ |
+ v
+Flask Web Application (Amazon EC2)
+ |
+ v
+Private Amazon S3 Bucket
+ |
+ v
+AWS Lambda Notification Formatter
+ |
+ v
+Amazon SNS
+ |
+ v
+Email Notification
+
+Lambda asynchronous failures
+ |
+ v
+Amazon SQS Failure Queue
+```
+
+## AWS Services
 
 | Service | Purpose |
 |---|---|
 | AWS CloudFormation | Infrastructure provisioning and updates |
 | Amazon EC2 | Hosts the Flask application |
-| Amazon VPC | Provides network isolation |
-| Amazon S3 | Stores uploaded files |
-| Amazon SNS | Sends email notifications |
-| AWS Lambda | Formats upload event notifications in v2 |
-| AWS IAM | Manages service permissions |
-| Amazon CloudWatch | Supports Lambda execution logging |
+| Amazon VPC | Network isolation |
+| Amazon S3 | Private file storage |
+| Amazon SNS | Email notifications |
+| AWS Lambda | Notification formatting in v2 |
+| Amazon SQS | Lambda failure handling in v2 |
+| AWS IAM | Service permissions |
+| Amazon CloudWatch | Execution logs and monitoring |
 
 ## Application Features
 
-- Web-based file upload interface.
-- Supports TXT, PDF, PNG and JPG/JPEG files.
+- Web-based file upload interface built with Flask.
+- Supports TXT, PDF, PNG, JPG and JPEG files.
 - Maximum upload size of 5 MiB.
 - Stores uploaded objects under the `uploads/` prefix in S3.
 - S3 server-side encryption using AES-256.
-- S3 public-access blocking and bucket ownership controls.
-- IAM-based EC2 access to upload objects.
-- SNS email subscription for upload notifications.
+- S3 Block Public Access and bucket ownership controls.
+- IAM instance profile for EC2 access.
+- SNS email notifications.
 - Lambda-based notification formatting in v2.
+- Configured asynchronous Lambda retries and SQS failure destination.
 
-## Infrastructure Management
+## CloudFormation Templates
 
-The project demonstrates:
+| Template | Description |
+|---|---|
+| `file-upload-v1.yaml` | Base infrastructure with direct S3-to-SNS notifications |
+| `file-upload-v2.yaml` | Lambda notification formatting with SQS failure handling |
 
-1. Creating a CloudFormation stack using the initial template.
-2. Preparing and applying a CloudFormation change set.
-3. Updating infrastructure configuration and resource tags.
-4. Enabling S3 bucket versioning through template parameters.
-5. Integrating Lambda into the S3 notification workflow.
-6. Managing infrastructure changes through versioned YAML templates.
+The templates use parameters for the S3 bucket name, notification email, network CIDRs, EC2 instance type and environment. The subnet Availability Zone is selected dynamically.
 
 ## Repository Structure
 
@@ -83,6 +99,9 @@ aws-cloudformation-file-upload-system/
 │   ├── file-upload-v1.yaml
 │   └── file-upload-v2.yaml
 ├── docs/
+│   ├── architecture.md
+│   ├── deployment-guide.md
+│   └── change-set-guide.md
 ├── screenshots/
 ├── README.md
 ├── .gitignore
@@ -91,54 +110,55 @@ aws-cloudformation-file-upload-system/
 
 ## Deployment
 
-**Prerequisites**
+### Prerequisites
 
-- An AWS account with permission to create the required resources.
-- AWS Management Console or AWS CLI.
-- An email address that you can use to confirm the SNS subscription.
+- AWS account with the required resource permissions.
+- AWS CLI or AWS Management Console.
+- An email address for SNS subscription confirmation.
+- A globally unique S3 bucket name.
+- Public IPv4 address in CIDR notation.
 
-**Deployment region:** `us-east-1` (US East – N. Virginia)
+**Deployment region:** `us-east-1` (US East – N. Virginia).
 
-1. Open the AWS CloudFormation console.
+### Deployment Workflow
+
+1. Validate the CloudFormation template.
 2. Create a stack using `templates/file-upload-v1.yaml`.
-3. Provide the required parameters, including a globally unique S3 bucket name and your email address.
-4. Restrict HTTP access to your own public IPv4 address using the `AllowedHttpCIDR` parameter with `/32`.
-5. Deploy the stack and wait for creation to complete.
-6. Confirm the SNS email subscription.
-7. Use the CloudFormation change-set workflow to update the stack with `templates/file-upload-v2.yaml`.
+3. Configure the required parameters.
+4. Confirm the SNS email subscription.
+5. Test the Flask application and file upload flow.
+6. Create and review a CloudFormation change set using `templates/file-upload-v2.yaml`.
+7. Execute the change set and verify the updated infrastructure.
 
-Review the template parameters before deployment. AWS resources may incur charges.
+Review all parameters before deployment. AWS resources may incur charges.
+
+## Validation and Development Tools
+
+- **cfn-lint:** CloudFormation template linting.
+- **AWS CloudFormation validate-template:** AWS template validation.
+- **Git:** Version control and change tracking.
+
+```powershell
+cfn-lint .\templates\file-upload-v1.yaml
+cfn-lint .\templates\file-upload-v2.yaml
+```
 
 ## Security Considerations
 
-- S3 public access is blocked.
-- S3 objects use server-side encryption.
-- EC2 uses an IAM instance profile instead of hardcoded AWS credentials.
-- The application has permission to upload objects only to the designated S3 prefix.
-- HTTP ingress is restricted to the configured IPv4 address.
-- Use test files only; the application does not provide malware scanning.
+- S3 Block Public Access is enabled.
+- Uploaded objects use server-side encryption.
+- EC2 uses temporary credentials through an IAM instance profile.
+- The application can upload objects only to the designated S3 prefix.
+- HTTP ingress is restricted using the `AllowedHttpCIDR` parameter.
+- Basic file validation is implemented; malware scanning is not included.
 
-**Important:** This lab uses HTTP rather than HTTPS. Do not use it to upload sensitive or confidential files.
+**Important:** This lab uses HTTP rather than HTTPS. Do not upload sensitive or confidential files. A production deployment should include HTTPS, malware scanning, stronger monitoring and a security review.
 
-## Project Status
+## Documentation
 
-- [x] Initial CloudFormation stack created successfully.
-- [x] Change-set update applied successfully.
-- [x] Lambda notification formatter included in v2.
-- [ ] End-to-end upload and email notification verification.
-- [ ] CloudFormation drift detection exercise.
-- [ ] Additional architecture and deployment screenshots.
-
-## Learning Outcomes
-
-- Infrastructure as Code using AWS CloudFormation.
-- AWS networking fundamentals.
-- EC2 application deployment.
-- S3 storage and event notifications.
-- SNS email notifications.
-- AWS Lambda integration.
-- IAM roles and least-privilege permissions.
-- CloudFormation change sets and infrastructure lifecycle management.
+- [System Architecture](docs/architecture.md)
+- [AWS Deployment Guide](docs/deployment-guide.md)
+- [CloudFormation Change Set Guide](docs/change-set-guide.md)
 
 ## Author
 
@@ -148,16 +168,4 @@ GitHub: [Suri-618](https://github.com/Suri-618)
 
 ---
 
-*Built as a hands-on AWS CloudFormation project to explore cloud infrastructure automation and serverless event-driven integrations.*
-## Documentation
-
-Detailed project documentation:
-
-- [System Architecture](docs/architecture.md)
-- [AWS Deployment Guide](docs/deployment-guide.md)
-- [CloudFormation Change Set Guide](docs/change-set-guide.md)
-
-## Screenshots
-
-AWS console screenshots will be added here after the deployment evidence is captured.
-
+*Built as a hands-on AWS project to explore Infrastructure as Code, cloud networking, secure object storage and event-driven serverless integrations.*
